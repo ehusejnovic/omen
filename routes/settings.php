@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Settings\GridSettingsController;
+use App\Http\Controllers\Settings\JournalResetController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -28,6 +29,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('settings/grid', [GridSettingsController::class, 'edit'])->name('grid-settings.edit');
     Route::patch('settings/grid', [GridSettingsController::class, 'update'])->name('grid-settings.update');
+    Route::delete('settings/journal', JournalResetController::class)
+        ->middleware('throttle:6,1')
+        ->name('journal.reset');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

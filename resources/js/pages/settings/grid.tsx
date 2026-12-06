@@ -1,20 +1,21 @@
-import { Form, Head } from '@inertiajs/react';
-import GridSettingsController from '@/actions/App/Http/Controllers/Settings/GridSettingsController';
-import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Form, Head } from "@inertiajs/react";
+import GridSettingsController from "@/actions/App/Http/Controllers/Settings/GridSettingsController";
+import Heading from "@/components/heading";
+import InputError from "@/components/input-error";
+import ResetJournal from "@/components/reset-journal";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select';
-import { edit } from '@/routes/grid-settings';
+} from "@/components/ui/select";
+import { edit } from "@/routes/grid-settings";
 
 export default function GridSettings({
     totalMargin,
@@ -104,7 +105,7 @@ export default function GridSettings({
 
                                 <p className="text-sm text-muted-foreground">
                                     Distance between grid lines as a multiple of
-                                    a typical hourly candle (default{' '}
+                                    a typical hourly candle (default{" "}
                                     {defaultSpacingMultiplier}). Lower values
                                     give tighter grids and more matched trades,
                                     each earning less. Spacing never drops below
@@ -177,7 +178,7 @@ export default function GridSettings({
                                 <input
                                     type="hidden"
                                     name="allow_trailing"
-                                    value={trailingAllowed ? '1' : '0'}
+                                    value={trailingAllowed ? "1" : "0"}
                                 />
                                 <div className="flex items-center gap-3">
                                     <Checkbox
@@ -221,6 +222,8 @@ export default function GridSettings({
                     )}
                 </Form>
             </div>
+
+            <ResetJournal />
         </>
     );
 }
@@ -228,7 +231,7 @@ export default function GridSettings({
 GridSettings.layout = {
     breadcrumbs: [
         {
-            title: 'Grid bot settings',
+            title: "Grid bot settings",
             href: edit(),
         },
     ],

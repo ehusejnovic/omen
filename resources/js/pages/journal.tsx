@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router } from "@inertiajs/react";
 import {
     ArrowDown,
     ArrowUp,
@@ -6,13 +6,15 @@ import {
     Pencil,
     Plus,
     Trash2,
-} from 'lucide-react';
-import { useMemo, useState } from 'react';
-import GridTradeController from '@/actions/App/Http/Controllers/GridTradeController';
-import { GradeBadge, ModeBadge } from '@/components/grid-badges';
-import GridTradeDialog from '@/components/grid-trade-dialog';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+    Upload,
+} from "lucide-react";
+import { useMemo, useState } from "react";
+import GridTradeController from "@/actions/App/Http/Controllers/GridTradeController";
+import { GradeBadge, ModeBadge } from "@/components/grid-badges";
+import GridTradeDialog from "@/components/grid-trade-dialog";
+import GridTradeImportDialog from "@/components/grid-trade-import-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
     Dialog,
     DialogContent,
@@ -20,7 +22,7 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
     formatDateTime,
     formatDuration,
@@ -28,22 +30,22 @@ import {
     formatUsdt,
     pnlClass,
     signedUsdt,
-} from '@/lib/grid-format';
-import { cn } from '@/lib/utils';
-import { index as journalIndex } from '@/routes/grid-trades';
-import type { GridTrade } from '@/types';
+} from "@/lib/grid-format";
+import { cn } from "@/lib/utils";
+import { index as journalIndex } from "@/routes/grid-trades";
+import type { CloseReason, GridTrade } from "@/types";
 
 type SortKey =
-    | 'symbol'
-    | 'mode'
-    | 'started_at'
-    | 'duration_seconds'
-    | 'margin'
-    | 'matched_trades'
-    | 'matched_profit'
-    | 'pnl';
+    | "symbol"
+    | "mode"
+    | "started_at"
+    | "duration_seconds"
+    | "margin"
+    | "matched_trades"
+    | "matched_profit"
+    | "pnl";
 
-type SortDirection = 'asc' | 'desc';
+type SortDirection = "asc" | "desc";
 
 /**
  * Sort trades by one column. Trades with no value in that column always go last, whichever the direction.
@@ -53,7 +55,7 @@ function sortTrades(
     key: SortKey,
     direction: SortDirection,
 ): GridTrade[] {
-    const factor = direction === 'asc' ? 1 : -1;
+    const factor = direction === "asc" ? 1 : -1;
 
     return [...trades].sort((a, b) => {
         const left = a[key];
@@ -64,7 +66,7 @@ function sortTrades(
         }
 
         const order =
-            typeof left === 'number' && typeof right === 'number'
+            typeof left === "number" && typeof right === "number"
                 ? left - right
                 : String(left).localeCompare(String(right));
 
@@ -72,23 +74,44 @@ function sortTrades(
     });
 }
 
+const closeReasonLabels: Record<CloseReason, string> = {
+    in_range: "Closed in range",
+    above_range: "Broke out above",
+    below_range: "Broke down below",
+};
+
+/**
+ * How an imported bot was closed and the fees it paid, e.g. "Broke down below · 7 grids held · fees 1.20".
+ */
+function closeSummary(trade: GridTrade): string | null {
+    const parts = [
+        trade.close_reason && closeReasonLabels[trade.close_reason],
+        trade.grids_held_at_close !== null &&
+            trade.grids_held_at_close > 0 &&
+            `${trade.grids_held_at_close} grids held`,
+        trade.fees !== null && `fees ${formatUsdt(trade.fees)}`,
+    ].filter(Boolean);
+
+    return parts.length === 0 ? null : parts.join(" · ");
+}
+
 function SortableHeader({
     label,
     column,
     sort,
     onSort,
-    align = 'left',
+    align = "left",
 }: {
     label: string;
     column: SortKey;
     sort: { key: SortKey; direction: SortDirection };
     onSort: (column: SortKey) => void;
-    align?: 'left' | 'right';
+    align?: "left" | "right";
 }) {
     const active = sort.key === column;
     const Icon = !active
         ? ArrowUpDown
-        : sort.direction === 'asc'
+        : sort.direction === "asc"
           ? ArrowUp
           : ArrowDown;
 
@@ -96,24 +119,24 @@ function SortableHeader({
         <th
             aria-sort={
                 active
-                    ? sort.direction === 'asc'
-                        ? 'ascending'
-                        : 'descending'
-                    : 'none'
+                    ? sort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                    : "none"
             }
-            className={cn(align === 'right' && 'text-right')}
+            className={cn(align === "right" && "text-right")}
         >
             <button
                 type="button"
                 onClick={() => onSort(column)}
                 className={cn(
-                    'inline-flex items-center gap-1 hover:text-foreground',
-                    active && 'text-foreground',
+                    "inline-flex items-center gap-1 hover:text-foreground",
+                    active && "text-foreground",
                 )}
             >
                 {label}
                 <Icon
-                    className={cn('size-3', !active && 'opacity-40')}
+                    className={cn("size-3", !active && "opacity-40")}
                     aria-hidden
                 />
             </button>
@@ -131,13 +154,14 @@ export default function Journal({
     symbols: string[];
 }) {
     const [editorOpen, setEditorOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const [editing, setEditing] = useState<GridTrade | null>(null);
     const [deleting, setDeleting] = useState<GridTrade | null>(null);
     const [processingDelete, setProcessingDelete] = useState(false);
     const [sort, setSort] = useState<{
         key: SortKey;
         direction: SortDirection;
-    }>({ key: 'started_at', direction: 'desc' });
+    }>({ key: "started_at", direction: "desc" });
     const sortedTrades = useMemo(
         () => sortTrades(trades, sort.key, sort.direction),
         [trades, sort],
@@ -148,14 +172,14 @@ export default function Journal({
             current.key === column
                 ? {
                       key: column,
-                      direction: current.direction === 'asc' ? 'desc' : 'asc',
+                      direction: current.direction === "asc" ? "desc" : "asc",
                   }
                 : {
                       key: column,
                       direction:
-                          column === 'symbol' || column === 'mode'
-                              ? 'asc'
-                              : 'desc',
+                          column === "symbol" || column === "mode"
+                              ? "asc"
+                              : "desc",
                   },
         );
     }
@@ -194,10 +218,19 @@ export default function Journal({
                             duration and notes.
                         </p>
                     </div>
-                    <Button onClick={() => openEditor(null)}>
-                        <Plus className="size-4" />
-                        Journal trade
-                    </Button>
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={() => setImportOpen(true)}
+                        >
+                            <Upload className="size-4" />
+                            Import CSV
+                        </Button>
+                        <Button onClick={() => openEditor(null)}>
+                            <Plus className="size-4" />
+                            Journal trade
+                        </Button>
+                    </div>
                 </div>
 
                 <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
@@ -277,7 +310,7 @@ export default function Journal({
                                                     }
                                                 />
                                             )}
-                                            {trade.source === 'manual' && (
+                                            {trade.source === "manual" && (
                                                 <Badge variant="outline">
                                                     Manual
                                                 </Badge>
@@ -296,12 +329,12 @@ export default function Journal({
                                                         null &&
                                                         `${trade.range_horizon_days}-day range`,
                                                     trade.trailing_up &&
-                                                        'Trailing up',
+                                                        "Trailing up",
                                                     trade.trailing_down &&
-                                                        'Trailing down',
+                                                        "Trailing down",
                                                 ]
                                                     .filter(Boolean)
-                                                    .join(' · ')}
+                                                    .join(" · ")}
                                             </div>
                                         )}
                                     </td>
@@ -311,7 +344,7 @@ export default function Journal({
                                     <td className="text-right tabular-nums">
                                         {trade.ended_at === null ? (
                                             <Badge variant="secondary">
-                                                Running ·{' '}
+                                                Running ·{" "}
                                                 {formatDuration(
                                                     trade.duration_seconds,
                                                 )}
@@ -335,22 +368,22 @@ export default function Journal({
                                     </td>
                                     <td
                                         className={cn(
-                                            'text-right tabular-nums',
+                                            "text-right tabular-nums",
                                             pnlClass(trade.matched_profit),
                                         )}
                                     >
                                         {trade.matched_profit === null
-                                            ? '–'
+                                            ? "–"
                                             : signedUsdt(trade.matched_profit)}
                                     </td>
                                     <td
                                         className={cn(
-                                            'text-right tabular-nums',
+                                            "text-right tabular-nums",
                                             pnlClass(trade.pnl),
                                         )}
                                     >
                                         {trade.pnl === null ? (
-                                            '–'
+                                            "–"
                                         ) : (
                                             <>
                                                 {signedUsdt(trade.pnl)}
@@ -361,6 +394,11 @@ export default function Journal({
                                                         true,
                                                     )}
                                                 </div>
+                                                {closeSummary(trade) && (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {closeSummary(trade)}
+                                                    </div>
+                                                )}
                                             </>
                                         )}
                                     </td>
@@ -402,6 +440,11 @@ export default function Journal({
                     </table>
                 </div>
             </div>
+
+            <GridTradeImportDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+            />
 
             <GridTradeDialog
                 open={editorOpen}
@@ -447,7 +490,7 @@ export default function Journal({
 Journal.layout = {
     breadcrumbs: [
         {
-            title: 'Trade journal',
+            title: "Trade journal",
             href: journalIndex(),
         },
     ],

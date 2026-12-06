@@ -102,11 +102,14 @@ export type GridSuggestion = {
     reasons: string[];
 };
 
+export type CloseReason = "in_range" | "above_range" | "below_range";
+
 export type GridTrade = {
     id: number;
     symbol: string;
     mode: GridMode;
     source: TradeSource;
+    binance_strategy_id: string | null;
     suggested_grade: GridGrade | null;
     margin: number;
     leverage: number;
@@ -118,7 +121,14 @@ export type GridTrade = {
     range_horizon_days: number | null;
     matched_trades: number;
     matched_profit: number | null;
+    buy_fills: number | null;
+    sell_fills: number | null;
+    volume: number | null;
+    fees: number | null;
     pnl: number | null;
+    close_price: number | null;
+    close_reason: CloseReason | null;
+    grids_held_at_close: number | null;
     roi_pct: number | null;
     started_at: string;
     ended_at: string | null;
